@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>La Guerre de l’Anneau – Compagnon solo</title>
+<meta name="claude:search" content="Compagnon solo pour le jeu de plateau La Guerre de l’Anneau (2e édition). Le joueur incarne les Peuples Libres, l’application pilote l’Ombre : allocation de Traque, jet de dés d’Actions, priorités d’actions, calculateur de Traque, suivi de la Corruption, des Points de Victoire et de l’échelle politique. Interface sombre, style parchemin.">
+<style>
+:root{--bg:#f3ecdc;--card:#fffaf0;--tx:#2a2218;--mut:#6b5d47;--ac:#8a5a14;--bd:#d8c9a8;--sh:#9b2c1f;--fp:#1f5f8b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17130d;--card:#221b12;--tx:#eadfc6;--mut:#a8987a;--ac:#d9a441;--bd:#403420;--sh:#e0614f;--fp:#6bb0e0}}
+:root[data-theme="dark"]{--bg:#17130d;--card:#221b12;--tx:#eadfc6;--mut:#a8987a;--ac:#d9a441;--bd:#403420;--sh:#e0614f;--fp:#6bb0e0}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.45 Georgia,"Times New Roman",serif}
+main{max-width:860px;margin:0 auto;padding:14px}
+h1{font-size:1.5rem;margin:.2em 0;color:var(--ac)}h2{font-size:1.05rem;margin:0 0 8px;color:var(--ac);letter-spacing:.04em}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:12px;margin:10px 0}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.c{border:1px solid var(--bd);border-radius:8px;padding:8px;text-align:center}
+.c b{display:block;font-size:1.6rem}.c small{color:var(--mut)}
+button{font:inherit;background:var(--ac);color:#fff;border:0;border-radius:6px;padding:6px 12px;margin:2px;cursor:pointer}
+button.s{background:transparent;color:var(--tx);border:1px solid var(--bd);padding:2px 10px}
+.sh{color:var(--sh)}.fp{color:var(--fp)}.m{color:var(--mut);font-size:.9rem}
+.die{display:inline-block;border:2px solid var(--sh);border-radius:6px;padding:4px 8px;margin:3px;font-size:.9rem}.die.u{opacity:.35;text-decoration:line-through}
+.ph{display:flex;flex-wrap:wrap;gap:4px}.ph span{padding:3px 8px;border:1px solid var(--bd);border-radius:12px;font-size:.85rem}.ph .on{background:var(--ac);color:#fff}
+.ins{border-left:4px solid var(--sh);padding:6px 10px;margin:8px 0;background:var(--bg)}
+label{margin-right:10px;white-space:nowrap}input[type=number]{width:3.5em}
+.w{overflow-x:auto}table{border-collapse:collapse;width:100%}td,th{padding:4px 6px;border-bottom:1px solid var(--bd);text-align:left;font-size:.9rem}
+#log{max-height:160px;overflow:auto;font-size:.85rem}
+</style></head><body><main>
+<h1>La Guerre de l’Anneau — Compagnon solo</h1>
+<p class="m">Choisissez votre camp : l’application pilote l’autre (dés, Traque, priorités d’actions). Les priorités sont une proposition d’automa, pas une règle officielle.</p>
+<div id="app"></div>
+<script>
+const F=['Œil','Personnage','Armée','Mobilisation','Événement','Mobilisation/Armée','Volonté de l’Ouest'];
+const IN={1:'<b>Personnage</b> : déplacez <i>tous</i> les Nazgûl : (1) sur la région de la dernière position connue de la Communauté si aucun n’y est ; (2) sinon avec l’Armée de l’Ombre qui va attaquer ; (3) sinon sur une Forteresse libre assiégée par l’Ombre. Sans Nazgûl utile : déplacez/attaquez avec l’Armée à Capitaine la plus forte. Aucun Serviteur utile : mobilisez-le (carte Personnage).',
+2:'<b>Armée</b> : attaquez avec l’Armée de l’Ombre de plus grande Force de Combat contre une Armée adjacente des Peuples Libres si sa Force ≥ celle du défenseur (priorité : siège d’une Forteresse, puis Cité). Sinon déplacez 2 Armées vers la Possession ennemie la plus proche. Une Nation non « En Guerre » n’attaque pas.',
+3:'<b>Mobilisation</b> : (1) Nation « En Guerre » : recrutez 1 Élite, sinon 2 Régulières, dans les Possessions libres les plus proches du front ; (2) sinon avancez d’une étape la Nation de l’Ombre la plus éloignée de la guerre (Sauron d’abord, puis Isengard, puis Suderons).',
+4:'<b>Événement</b> : jouez une carte jouable (Personnage avant Stratégie, la plus offensive d’abord) ; sinon piochez dans le paquet le plus fourni. Défaussez au-delà de 6 cartes.',
+5:'<b>Mobilisation/Armée</b> : utilisez l’effet Armée si une attaque favorable existe, sinon l’effet Mobilisation.'};
+const PH=[['Dés & cartes','Reprenez les dés, piochez 1 carte dans chaque paquet.'],['Communauté','Déclarer la position ? Soigner (–1 Corruption en Cité/Forteresse) ? Changer de Guide ? Entrer en Mordor ?'],['Traque','L’Ombre alloue des dés à la Traque.'],['Jet d’Actions','Lancez vos dés ; l’Ombre lance les siens, les Œil vont à la Traque.'],['Résolution','Vous commencez, puis alternez avec l’Ombre.'],['Victoire','Militaire : Ombre ≥ 10 PV, Peuples Libres ≥ 4 PV.']];
+const N=[['Nains',3,0],['Elfes',3,1],['Nord',3,0],['Rohan',3,0],['Gondor',2,0],['Isengard',1,1],['Sauron',1,1],['Suderons & Orientaux',2,1]];
+const S={side:'fp',fpool:4,t:1,ph:0,corr:0,prog:0,hid:true,comp:7,pool:7,alloc:0,hunt:0,fp:0,last:0,vf:0,vs:0,dice:[],r:null,msg:'',nat:N.map(n=>({n:n[0],s:n[1],a:n[2]})),log:[]};
+const lg=t=>{S.log.unshift('T'+S.t+' · '+t);draw()};
+const cl=(v,a,b)=>Math.max(a,Math.min(b,v));
+const d6=()=>1+Math.floor(Math.random()*6);
+function add(k,v,a,b){S[k]=cl(S[k]+v,a,b);draw()}
+function newGame(){Object.assign(S,{t:1,ph:0,corr:0,prog:0,hid:true,comp:7,pool:7,fpool:4,alloc:0,hunt:0,fp:0,last:0,vf:0,vs:0,dice:[],r:null,tile:null,msg:'',cf:false,nat:N.map(n=>({n:n[0],s:n[1],a:n[2]})),log:[]});draw()}
+function nextPh(){if(S.ph<5){S.ph++}else{S.last=S.fp;S.t++;S.ph=0;S.dice=[];S.alloc=0;S.hunt=0;S.fp=0;S.r=null;S.msg='';lg('Nouveau tour')}draw()}
+function allocate(){const mn=S.last>0?1:0,mx=Math.max(1,S.comp);S.alloc=cl(1+Math.ceil(S.comp/3),mn,mx);S.hunt=S.alloc;lg('Ombre alloue '+S.alloc+' dé(s) à la Traque (min '+mn+', max '+mx+')')}
+function rollFP(){S.dice=[];for(let i=0;i<S.fpool;i++)S.dice.push({f:[1,1,4,5,3,6][d6()-1],u:false});const o=[1,6,5,3,4];S.dice.sort((a,b)=>o.indexOf(a.f)-o.indexOf(b.f));S.msg='';lg('Jet des Peuples Libres : '+S.dice.map(d=>F[d.f]).join(', '))}
+function roll(){const n=Math.max(0,S.pool-S.alloc);S.dice=[];let e=0;for(let i=0;i<n;i++){const f=d6()-1;if(f==0)e++;else S.dice.push({f,u:false})}S.hunt=S.alloc+e;S.dice.sort((a,b)=>[1,5,2,3,4].indexOf(a.f)-[1,5,2,3,4].indexOf(b.f));lg('Jet de l’Ombre : '+n+' dés, '+e+' Œil → Traque niveau '+S.hunt)}
+const IF={3:'<b>Mobilisation</b> : (1) activez puis avancez la Nation attaquée ou menacée (Gondor et Rohan d’abord) ; (2) sinon recrutez 1 Élite, ou 2 Régulières/Capitaines, dans les Possessions menacées d’une Nation « En Guerre ».',4:'<b>Événement</b> : jouez une carte jouable (Personnage avant Stratégie) ; sinon piochez dans le paquet le plus fourni. Défaussez au-delà de 6 cartes.',5:'<b>Armée/Mobilisation</b> : effet Armée si vous pouvez lever un siège, défendre ou attaquer avec une Force ≥ celle de l’Ombre ; sinon effet Mobilisation.',6:'<b>Volonté de l’Ouest</b> : changez-le en Personnage si la Communauté est Révélée ou doit avancer ; faites entrer Gandalf le Blanc ou Aragorn si leurs conditions sont remplies ; sinon changez-le en Mobilisation.'};
+function nextFP(){const d=S.dice.find(x=>!x.u);if(!d){S.msg='Les Peuples Libres n’ont plus de dés : l’Ombre joue ses dés restants à la suite.';draw();return}d.u=true;let m;if(d.f==1){if(S.hid){S.prog=Math.min(12,S.prog+1);S.fp++;m='<b>Personnage</b> : la Communauté avance d’une étape (progression '+S.prog+'). Faites la Traque ci-dessous ; ce dé reste dans la Zone de Traque.'}else{S.hid=true;m='<b>Personnage</b> : la Communauté Révélée est cachée de nouveau (sans avancer).'}}else m=IF[d.f];S.msg=m;lg('Action des Peuples Libres : '+F[d.f])}
+function nextDie(){if(S.side=='sh')return nextFP();const d=S.dice.find(x=>!x.u);if(!d){S.msg='L’Ombre n’a plus de dés : jouez vos dés restants à la suite.';draw();return}d.u=true;S.msg=IN[d.f];lg('Action de l’Ombre : '+F[d.f]);}
+function hunt(){const lv=cl(S.hunt,0,5),mod=S.fp,c=['f','a','n'].filter(k=>document.getElementById('c'+k).checked).length;
+let rs=[];for(let i=0;i<lv;i++)rs.push(d6());const ok=x=>x==6||(x>1&&x+mod>=6);let rr=[];
+let n=c;rs=rs.map(x=>{if(!ok(x)&&n>0){n--;const y=d6();rr.push(x+'→'+y);return y}return x});
+const su=rs.filter(ok).length;S.r={rs,rr,su,lv,mod,c};lg('Traque : '+rs.join(',')+' → '+su+' réussite(s)')}
+function tile(){const t=document.getElementById('tv').value,eye=t=='E',rev=document.getElementById('tr').checked;
+const dm=eye?(S.r?S.r.su:0):+t;S.tile={dm,rev};if(S.side=='sh'){if(dm<=2&&S.corr<=8)corr();else loss();return}lg('Tuile : '+(eye?'Œil':t)+(rev?' + Révélée':'')+' → '+dm+' dégât(s)');draw()}
+function corr(){const d=S.tile.dm;S.corr=cl(S.corr+d,0,12);if(S.tile.rev)S.hid=false;S.tile=null;lg('Corruption +'+d+(S.corr>=12?' — L’OMBRE GAGNE':''))}
+function loss(){const d=S.tile.dm;S.comp=Math.max(0,S.comp-1);if(S.tile.rev)S.hid=false;S.tile=null;lg('Perte d’un Compagnon ; reste de dégâts (Niveau du Compagnon) à subir en Corruption.')}
+function draw(){const w=(k,l,a,b,c)=>`<div class="c"><small>${l}</small><b>${S[k]}</b><button class="s" onclick="add('${k}',-1,${a},${b})">–</button><button class="s" onclick="add('${k}',1,${a},${b})">+</button></div>`;
+const win=S.corr>=12?'<p class="sh"><b>Corruption 12 : l’Ombre gagne.</b></p>':S.vs>=10?'<p class="sh"><b>10 PV : l’Ombre conquiert la Terre du Milieu.</b></p>':S.vf>=4?'<p class="fp"><b>4 PV : Sauron est banni, victoire des Peuples Libres.</b></p>':'';
+document.getElementById('app').innerHTML=win+`<div class="card"><b>Je joue :</b> <button class="${S.side=='fp'?'':'s'}" onclick="S.side='fp';S.dice=[];S.msg='';draw()">Peuples Libres</button><button class="${S.side=='sh'?'':'s'}" onclick="S.side='sh';S.dice=[];S.msg='';draw()">Ombre</button> <span class="m">L’application joue ${S.side=='fp'?'l’Ombre':'les Peuples Libres'}.</span> ${S.cf?'<b class="sh">Tout effacer ?</b> <button onclick="newGame()">Oui, nouvelle partie</button><button class="s" onclick="S.cf=false;draw()">Annuler</button>':'<button class="s" onclick="S.cf=true;draw()">Nouvelle partie</button>'}</div>
+<div class="card"><h2>TOUR ${S.t}</h2><div class="ph">${PH.map((p,i)=>`<span class="${i==S.ph?'on':''}">${i+1}. ${p[0]}</span>`).join('')}</div><p>${PH[S.ph][1]}</p><button onclick="nextPh()">${S.ph<5?'Phase suivante':'Tour suivant'}</button></div>
+<div class="card"><h2>SUIVIS</h2><div class="g">${w('corr','Corruption /12',0,12)}${w('prog','Progression Communauté',0,12)}${w('comp','Compagnons restants',0,7)}${w('pool','Dés d’Actions de l’Ombre',7,10)}${w('vf','PV Peuples Libres (4)',0,12)}${w('vs','PV Ombre (10)',0,20)}${w('fp','Dés Peuples Libres en Traque',0,6)}${S.side=='sh'?w('hunt','Dés de l’Ombre en Traque',0,10)+w('fpool','Dés des Peuples Libres',4,6):''}</div>
+<p>Communauté : <b>${S.hid?'Cachée':'Révélée'}</b> <button class="s" onclick="S.hid=!S.hid;draw()">Basculer</button> <span class="m">Chaque Serviteur mis en jeu : +1 dé de l’Ombre (bouton + ci-dessus).</span></p></div>
+<div class="card">${S.side=='fp'?'<h2>L’OMBRE JOUE</h2><button onclick="allocate()">1. Allouer à la Traque</button><button onclick="roll()">2. Lancer les dés</button><button onclick="nextDie()">3. Action suivante</button>':'<h2>LES PEUPLES LIBRES JOUENT</h2><button onclick="rollFP()">1. Lancer les dés</button><button onclick="nextDie()">2. Action suivante</button>'}
+<p>Traque : <b>${S.hunt}</b> dé(s) · ${S.dice.length} dé(s) d’Actions</p><div>${S.dice.map(d=>`<span class="die ${d.u?'u':''}">${F[d.f]}</span>`).join('')}</div>${S.msg?`<div class="ins">${S.msg}</div>`:''}</div>
+<div class="card"><h2>TRAQUE DE L’ANNEAU</h2><p class="m">Niveau = dés de l’Ombre dans la Zone (max 5). Bonus +1 par dé des Peuples Libres dans la Zone (réglez-le ci-dessus). Relance de 1 dé par condition : </p>
+<label><input type="checkbox" id="cf"> Forteresse de l’Ombre</label><label><input type="checkbox" id="ca"> Armée de l’Ombre</label><label><input type="checkbox" id="cn"> Nazgûl</label><br><button onclick="hunt()">Lancer la Traque</button>
+${S.r?`<p>Niveau ${S.r.lv}, bonus +${S.r.mod} : dés <b>${S.r.rs.join(', ')}</b> ${S.r.rr.length?'(relances '+S.r.rr.join(' ; ')+')':''} → <b>${S.r.su}</b> réussite(s) ${S.r.su?'<b class="sh">Traque réussie : piochez une tuile.</b>':'<b class="fp">Échec.</b>'}</p>
+<p>Tuile piochée : <select id="tv"><option>0</option><option>1</option><option>2</option><option>3</option><option value="E">Œil</option></select> <label><input type="checkbox" id="tr"> symbole Révélée</label><button onclick="tile()">Valider</button></p>`:''}
+${S.tile?`<div class="ins">Dégâts : <b>${S.tile.dm}</b>. Utilisez d’abord vos cartes « sur la table » et la capacité du Guide, puis : <button onclick="corr()">Subir ${S.tile.dm} Corruption</button><button onclick="loss()">Perdre un Compagnon</button></div>`:''}</div>
+<div class="card"><h2>ÉCHELLE POLITIQUE</h2><div class="w"><table><tr><th>Nation</th><th>Étapes avant « En Guerre »</th><th>Statut</th></tr>${S.nat.map((x,i)=>{const sh=i>=5||i==7,pas=!sh&&i!=1;return `<tr><td class="${sh?'sh':'fp'}">${x.n}</td><td><button class="s" onclick="S.nat[${i}].s=Math.max(${(!sh&&!x.a)?1:0},S.nat[${i}].s-1);draw()">–</button> <b>${x.s}</b> <button class="s" onclick="S.nat[${i}].s++;draw()">+</button></td><td>${x.s==0?'<b>En Guerre</b>':(pas?`<button class="s" onclick="S.nat[${i}].a=!S.nat[${i}].a;draw()">${x.a?'Actif':'Passif'}</button>`:'Actif')}</td></tr>`}).join('')}</table></div></div>
+<div class="card"><h2>JOURNAL</h2><div id="log">${S.log.map(l=>'<div>'+l+'</div>').join('')||'<span class="m">Rien pour l’instant.</span>'}</div></div>`}
+draw();
+</script></main></body></html>
